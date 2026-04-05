@@ -9,10 +9,11 @@ services:
       CPU_CORES: "2"
       USERNAME: "user"
       PASSWORD: "eac"
-      ARGUMENTS: "-device ide-cd,drive=cdrom0 -drive id=cdrom0,if=none,format=raw,media=cdrom,file=/dev/sr0,readonly=on"
+      ARGUMENTS: "-device usb-host,vendorid=0x13fd,productid=0x0840"
+    privileged: true
     devices:
       - /dev/kvm
-      - /dev/sr0
+      - /dev/bus/usb
     ports:
       - "8006:8006"
       - "3389:3389/tcp"
