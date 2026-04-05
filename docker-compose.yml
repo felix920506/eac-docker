@@ -1,0 +1,27 @@
+services:
+  eac:
+    image: dockurr/windows
+    container_name: eac
+    environment:
+      VERSION: "ltsc10"
+      DISK_SIZE: "32G"
+      RAM_SIZE: "4G"
+      CPU_CORES: "2"
+      USERNAME: "user"
+      PASSWORD: "eac"
+      ARGUMENTS: "-device ide-cd,drive=cdrom0 -drive id=cdrom0,if=none,format=raw,media=cdrom,file=/dev/sr0,readonly=on"
+    devices:
+      - /dev/kvm
+      - /dev/sr0
+    ports:
+      - "8006:8006"
+      - "3389:3389/tcp"
+      - "3389:3389/udp"
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - ./storage:/storage
+      - ./shared:/shared
+      - ./oem:/oem
+    restart: unless-stopped
+    stop_grace_period: 2m
