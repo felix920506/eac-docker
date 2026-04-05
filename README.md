@@ -6,24 +6,88 @@ Uses [dockur/windows](https://github.com/dockur/windows) to run a Windows 10 LTS
 
 ## Prerequisites
 
+- Linux on x86-64 (bare metal recommended)
 - Docker and Docker Compose
-- KVM support (`/dev/kvm` must exist — requires a bare-metal host or VM with nested virtualization)
-- A CD/DVD drive (typically `/dev/sr0`)
+- KVM support (`/dev/kvm` must exist)
+- A CD/DVD drive
 
 ## Quick Start
 
-1. Download the EAC installer from [exactaudiocopy.de](https://exactaudiocopy.de/) and place it in the `oem/` directory as `EAC_Setup.exe`.
+### Option 1: Setup Script (Recommended)
 
-2. Start the container:
-   ```bash
-   docker compose up -d
-   ```
+The setup script automatically detects your optical drive, checks system compatibility, and generates the correct `docker-compose.yml`:
 
-3. Open [http://localhost:8006](http://localhost:8006) in your browser.
+```bash
+git clone https://github.com/felix920506/eac-docker.git
+cd eac-docker
+python3 setup.py
+```
 
-4. On first launch, Windows will install automatically (~10-15 minutes). EAC will be installed automatically afterward if the installer was placed in `oem/`.
+The script will:
+- Verify your system is compatible (Linux, x86-64, not inside a VM or container)
+- Detect your CD/DVD drive and configure passthrough (USB drives are auto-detected)
+- Prompt for VM resource settings (RAM, CPU, disk size)
+- Generate `docker-compose.yml` with the correct values
 
-5. If EAC's silent install prompts for input, complete it manually through the browser interface.
+Then download the EAC installer from [exactaudiocopy.de](https://exactaudiocopy.de/), place it in `oem/` as `EAC_Setup.exe`, and start the container:
+
+```bash
+docker compose up -d
+```
+
+### Option 2: Prebuilt Image
+
+Pull the prebuilt image from GHCR:
+
+```bash
+docker pull ghcr.io/felix920506/eac-docker:latest
+```
+
+Create a `docker-compose.yml` (adjust the USB vendor/product IDs for your drive):
+
+```yaml
+services:
+  eac:
+    image: ghcr.io/felix920506/eac-docker:latest
+    container_name: eac
+    environment:
+      VERSION: "ltsc10"
+      DISK_SIZE: "32G"
+      RAM_SIZE: "4G"
+      CPU_CORES: "2"
+      USERNAME: "user"
+      PASSWORD: "eac"
+      ARGUMENTS: "-device usb-host,vendorid=0xXXXX,productid=0xYYYY"
+    privileged: true
+    devices:
+      - /dev/kvm
+      - /dev/bus/usb
+    ports:
+      - "8006:8006"
+      - "3389:3389/tcp"
+      - "3389:3389/udp"
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - ./storage:/storage
+      - ./shared:/shared
+    restart: unless-stopped
+    stop_grace_period: 2m
+```
+
+Find your USB optical drive's vendor and product IDs with `lsusb`, then replace `0xXXXX` and `0xYYYY` above.
+
+Start the container:
+
+```bash
+docker compose up -d
+```
+
+### First Launch
+
+1. Open [http://localhost:8006](http://localhost:8006) in your browser.
+2. On first launch, Windows will install automatically (~10-15 minutes).
+3. EAC will be installed automatically if the installer was placed in `oem/`. Otherwise, install it manually through the browser interface.
 
 ## Usage
 
@@ -47,16 +111,16 @@ RDP is available on port `3389` as an alternative to the browser interface. Conn
 
 ## CD Drive Passthrough
 
-The default configuration passes `/dev/sr0` to the VM as an IDE CD-ROM device. If your drive is not detected:
+The setup script handles this automatically. For manual configuration:
 
-### USB Optical Drive
+### USB Optical Drive (Recommended)
 
 Find your drive's vendor and product IDs:
 ```bash
 lsusb
 ```
 
-Then update `docker-compose.yml`:
+Then set in `docker-compose.yml`:
 ```yaml
 environment:
   ARGUMENTS: "-device usb-host,vendorid=0xXXXX,productid=0xYYYY"
@@ -65,12 +129,17 @@ devices:
   - /dev/bus/usb
 ```
 
-### Privileged Mode (Fallback)
+### SATA/IDE Drive
 
-If neither method works, add to the service in `docker-compose.yml`:
 ```yaml
-privileged: true
+environment:
+  ARGUMENTS: "-drive if=none,id=cdrom0,format=raw,media=cdrom,file=/dev/sr0 -device ide-cd,drive=cdrom0,bus=ide.1"
+devices:
+  - /dev/kvm
+  - /dev/sr0
 ```
+
+Note: SATA/IDE passthrough is untested and may not work with audio CDs. USB passthrough is recommended.
 
 ## Configuration
 
