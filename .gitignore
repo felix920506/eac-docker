@@ -5,3 +5,4 @@ oem/*.exe
 oem/*.zip
 oem/*.msi
 .claude/settings.local.json
+eac*.exe
